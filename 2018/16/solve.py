@@ -21,7 +21,7 @@ def parse(data: list[str]):
     for match in pattern.finditer("\n".join(data)):
         s = list(map(int, match.groups()))
         # opcode, a, b, c, before[], after[]
-        yield (s[4], s[5], s[6], s[7], (s[0], s[1], s[2], s[3]), (s[8], s[9], s[10], s[11]))
+        yield (s[4], s[5], s[6], s[7], [s[0], s[1], s[2], s[3]], (s[8], s[9], s[10], s[11]))
 
 
 Opcode = StrEnum(
@@ -48,7 +48,7 @@ Opcode = StrEnum(
 Opcode.__repr__ = str.__repr__
 
 
-def process(opcode: Opcode, reg: tuple[int, int, int, int], a: int, b: int) -> int:
+def process(opcode: Opcode, reg: list[int], a: int, b: int) -> int:
     match opcode:
         case "addr":
             return reg[a] + reg[b]
@@ -86,9 +86,7 @@ def process(opcode: Opcode, reg: tuple[int, int, int, int], a: int, b: int) -> i
             raise ValueError(f"Unknown opcode: {opcode}")
 
 
-def test_all(
-    opcode: int, a: int, b: int, c: int, reg: tuple[int, int, int, int], out: tuple[int, int, int, int]
-) -> set[Opcode]:
+def test_all(opcode: int, a: int, b: int, c: int, reg: list[int], out: tuple[int, int, int, int]) -> set[Opcode]:
     candidates: set[Opcode] = set({})
     for op in Opcode:
         result = list(reg)
@@ -107,20 +105,24 @@ def prob_2(data: list[str]) -> int:
     samples = list(parse(data))
     candidates: dict[int, set[Opcode]] = defaultdict(set)
     for s in samples:
-        if not candidates[s[0]]:
-            candidates[s[0]] = test_all(*s)
-        else:
-            candidates[s[0]] &= test_all(*s)
+        opset = test_all(*s)
+        candidates[s[0]] = opset if not candidates[s[0]] else candidates[s[0]] & opset
 
-    for op in sorted(candidates.keys()):
-        print(f"{op}: {candidates[op]}")
+    seen: set[str] = set()
+    while resolved := {next(iter(s)) for s in candidates.values() if len(s) == 1} - seen:
+        seen |= resolved
+        for s in candidates.values():
+            if len(s) > 1:
+                s -= resolved
 
-    # TODO: For each key with a set of only 1, remove that one
-    # from all other sets. If we create new sets of 1, add those to the queue.
-    q = [op for op, cand in candidates.items() if len(cand) == 1]
-    while q:
-        q.pop()
-    return 0
+    opmap = {i: next(iter(opset)) for i, opset in candidates.items()}
+    program = [tuple(map(int, line.split())) for line in "\n".join(data).split("\n\n\n")[-1].strip().split("\n")]
+
+    regs = [0, 0, 0, 0]
+    for opcode, a, b, c in program:
+        regs[c] = process(opmap[opcode], regs, a, b)
+
+    return regs[0]
 
 
 if __name__ == "__main__":
