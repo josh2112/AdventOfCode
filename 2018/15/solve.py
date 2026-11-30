@@ -64,42 +64,6 @@ def find_best_reachable_cell(c: Cell, dests: set[Cell], spaces: list[Cell]) -> t
     return bfs(frontier, depth + 1, visited)
 
 
-def prob_1(data: list[str]) -> int:
-    battle(data)
-
-
-def tmp(val: int) -> bool:
-    return val < 49
-
-
-"""
-15 27
-21 27
-21 24
-22 24
-22 23
-15 : -1
-21 : -1
-22 : -1
-23 : 83435
-24 : 83435
-27 : 84344
-51 : 74550
-Part 2: 83435
-Time: 267.61377059999995 s
-"""
-
-
-# For part 2: Binary search? Start with bounds [4,100]. Alter part_1() to
-# return immediately when an elf dies (too weak)
-# NOPE, binary search doesn't work. There is a pocket of valid answers (17,18,19) followed
-# by a pocket of invalid (20,21,22) and BS misses that.
-def prob_2(data: list[str]) -> int:
-    for hp in range(3, 100):
-        if (score := battle(data, hp)) > 0:
-            return score
-
-
 def battle(data: list[str], elf_hp: int | None = None) -> int:
     cells = [Cell(x, y) for y, row in enumerate(data) for x, c in enumerate(row) if c != "#"]
     goblins = [Unit(cell, 3, 200) for cell in cells if data[cell.y][cell.x] == "G"]
@@ -173,6 +137,21 @@ def battle(data: list[str], elf_hp: int | None = None) -> int:
         #    print(f" END turn {turn_no}. Goblins at {sorted(g for g in goblins)}, elves at {sorted(e for e in elves)}")
 
     return 0
+
+
+def prob_1(data: list[str]) -> int:
+    return battle(data)
+
+
+# For part 2: Binary search? Start with bounds [4,100]. Alter part_1() to
+# return immediately when an elf dies (too weak)
+# NOPE, binary search doesn't work. There is a pocket of valid answers (17,18,19) followed
+# by a pocket of invalid (20,21,22) and BS misses that.
+def prob_2(data: list[str]) -> int:
+    for hp in range(3, 100):
+        if (score := battle(data, hp)) > 0:
+            return score
+    raise Exception
 
 
 if __name__ == "__main__":
