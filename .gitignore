@@ -4,6 +4,8 @@ build/
 input*.txt
 __pycache__/
 
+!2018/17/input.ex2.txt
+
 # Added by cargo
 
 /target

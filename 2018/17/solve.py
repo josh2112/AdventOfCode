@@ -57,6 +57,7 @@ def draw_img(grid: dict[tuple[int, int], str]):
 
 
 # 814 is too low
+# Getting confused on inner 'U' within outer 'U'... see ex2
 def prob_1(data: list[str]) -> int:
     grid: dict[tuple[int, int], str] = {}
     for m in pattern.finditer("\n".join(data)):
