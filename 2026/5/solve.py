@@ -1,6 +1,5 @@
 """https://adventofcode.com/2026/day/5"""
 
-import itertools
 import re
 from collections.abc import Callable
 
@@ -13,8 +12,7 @@ INPUT = "input.txt"
 PART = 1
 
 
-# 2154 is too low? but code works for example!
-def prob_1(data: list[str]) -> int:
+def parse(data: list[str]) -> list[Callable[[int], int]]:
     buttons: list[Callable[[int], int]] = []
     for v in [m.group(1) for m in re.finditer(r"\[([^\]]+)\]", data[0])]:
         if v[0] == "*":
@@ -34,27 +32,30 @@ def prob_1(data: list[str]) -> int:
             c = int(v)
             buttons.append(lambda x, c=c: x * 10 + c)
 
+    return buttons
+
+
+def prob_1(data: list[str]) -> int:
+    buttons = parse(data)
     results = {0}
+    frontier = set(results)
 
-    for i in range(len(buttons)):
-        results.add(buttons[i](0))
-
-    for i, j in itertools.product(range(len(buttons)), repeat=2):
-        results.add(buttons[j](buttons[i](0)))
-
-    for i, j, k in itertools.product(range(len(buttons)), repeat=3):
-        results.add(buttons[k](buttons[j](buttons[i](0))))
+    for _ in range(3):
+        frontier = {b(r) for r in frontier for b in buttons} - results
+        results |= frontier
 
     return sum(results)
 
 
 def prob_2(data: list[str]) -> int:
-    # Part 2:
-    # - Doesn't make sense to start with any button other than a digit or [0->x]
-    # - Any number of button presses -- how do we know when to limit it?
-    # - functools.cache?
-    print(data)
-    return 0
+    buttons = parse(data)
+    results = {0}
+    frontier = set(results)
+
+    while frontier := {v for r in frontier for b in buttons if (v := b(r)) < 10_000} - results:
+        results |= frontier
+
+    return sum(results)
 
 
 if __name__ == "__main__":
