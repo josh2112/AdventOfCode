@@ -3,8 +3,8 @@ import os
 import shlex
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 Solvefunc = Callable[[list[str]], int | str]
 
@@ -40,7 +40,7 @@ def solve(
     args = parser.parse_args(shlex.split(" ".join(sys.argv[1:])))
 
     with open(args.input, mode="r", encoding="utf-8") as f:
-        data = [line[:-1] if no_strip_input else line.strip() for line in f.readlines()]
+        data = [line[:-1] if no_strip_input else line.strip() for line in f]
 
     elapsed = 0
 
