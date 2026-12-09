@@ -1,0 +1,27 @@
+                                                                     _ _______
+abcde a cb edc caed ebcae cdebca accdebc deaccdeb bedeaccde acbedeaccd ceacbedeacc
+      0 1  2   3    4     5      6       7        8         9          10
+      5 6  8   11   15    20     26      33       41        50         60
+
+to get 60-68 (idx 59-67), need 9 & 10
+ - 9 is idx 9-19, to get, we need 2, 3, 4
+ - 10 is idx 10-21, to get, we need 2,3,4,5
+ - 2 is idx 2-5, to get, we need 0
+ - 3 is idx 3-7, to get, we need 0 & 1
+ - 4 is idx 4-9, to get, we need 0, 1, 2
+ - 5 is idx 5-11, to get, we need 0, 1, 2
+ - 0 is idx 0-1, already have
+ - 1 is idx 1-3, already have
+
+so need 0,1,2,3,4,5,9,10
+
+
+
+
+ def steps_for_range(start: int, ln: int):
+        return list(
+            range(
+                next(i for i in range(len(indices)) if indices[i + 1] > start),
+                next(i for i in range(len(indices)) if indices[i] + i >= start + ln) + 1,
+            )
+        )
