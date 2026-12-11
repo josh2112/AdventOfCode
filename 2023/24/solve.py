@@ -21,7 +21,7 @@ class Line:
     def __repr__(self) -> str:
         return f"{self.pt} @ {self.vec}"
 
-    def intersect_2d(self, other: "Line"):
+    def intersect_2d(self, other: Line):
         a, b, c, d = self.pt[0], self.pt[1], self.vec[0], self.vec[1]
         e, f, g, h = other.pt[0], other.pt[1], other.vec[0], other.vec[1]
         det = d * g - c * h
@@ -42,7 +42,7 @@ class GaussianElimination:
     def solve(self) -> list[fr]:
         # Using the xth row, eliminate the xth variable from all following rows.
         m = self.matrix
-        for i in range(0, len(m) - 1):
+        for i in range(len(m) - 1):
             for r in range(i + 1, len(m)):
                 if m[i][i] == 0:
                     # Pivot element is zero. Swap with first row that is nonzero here.
@@ -54,7 +54,7 @@ class GaussianElimination:
                 else:
                     s = -m[r][i] / m[i][i]
                     # print(f"Add row {i+1} * {s} to row {r+1}:")
-                    for j in range(0, len(m[r])):
+                    for j in range(len(m[r])):
                         m[r][j] += s * m[i][j]
 
         if all(i == 0 for i in m[-1][:-1]):
@@ -77,8 +77,7 @@ def prob_1(data: list[str], is_example: bool):
     cnt = 0
     for a, b in itertools.combinations(lines, 2):
         if (cross := a.intersect_2d(b)) and (
-            (bounds[0] <= cross[0] <= bounds[1])
-            and (bounds[0] <= cross[1] <= bounds[1])
+            (bounds[0] <= cross[0] <= bounds[1]) and (bounds[0] <= cross[1] <= bounds[1])
         ):
             cnt += 1
 
@@ -142,7 +141,7 @@ def main() -> float:
     part, infile = args.part, args.input
 
     with open(infile, mode="r", encoding="utf-8") as f:
-        data = [line.strip() for line in f.readlines()]
+        data = [line.strip() for line in f]
 
     start = time.perf_counter()
     if part in ("1", "all"):
