@@ -2,8 +2,9 @@
 
 from typing import Literal
 
-from aoclib.runner import solve
 from more_itertools import first
+
+from aoclib.runner import solve
 
 # Input file path (or override with -i <path>)
 INPUT = "input.txt"
@@ -19,9 +20,8 @@ Constraint = (
 
 
 class Node:
-    def __init__(self, constraints: set[Constraint]):
-        self.choices = constraints
-        self.next()
+    def __init__(self, loc: str, constraints: set[Constraint], prev: Node | None):
+        self.loc, self.choices, self.prev = loc, constraints, prev
 
     def next(self):
         if self.choices:
@@ -46,14 +46,19 @@ def find(target: str, data: list[str]) -> str:
         else:
             constraints.append((words[0], "between", {words[3], words[5]}))
 
-    d = target
+    """d = target
     node = Node(
-        {c for c in constraints if c[0] == d or (c[1] == "offset" and c[2] == {d}) or (c[1] == "between" and d in c[2])}
+        d,
+        {
+            c
+            for c in constraints
+            if c[0] == d or (c[1] == "offset" and c[2] == {d}) or (c[1] == "between" and d in c[2])
+        },
+        None,
     )
+    node.next()
 
-    while deps:
-        d = deps.pop()
-
+    while True:
         if c := next((c for c in constraints if c[0] == d), None):
             constraints.remove(c)
             print(c)
@@ -79,18 +84,52 @@ def find(target: str, data: list[str]) -> str:
 
     # TODO: Part 2, real input is not able to trace all constraints here...
     print("need to solve", len(to_solve), "of", len(constraints))
-    return
+    return"""
 
     while target not in locs:
+        used: list[Constraint] = []
+
         for c in constraints:
             if c[2].issubset(locs):
+                used.append(c)
                 if c[1] == "offset":
-                    a = locs[first(c[2])]
-                    locs[c[0]] = (a[0] + c[3][0], a[1] + c[3][1])
+                    a, d = locs[first(c[2])], c[3]
+                    locs[c[0]] = (a[0] + d[0], a[1] + d[1])
                 else:
                     a, b = locs[c[2].pop()], locs[c[2].pop()]
                     locs[c[0]] = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        constraints = [c for c in constraints if c[0] not in locs]
+
+            elif c[0] in locs:
+                if c[1] == "offset":
+                    used.append(c)
+                    a, d = locs[c[0]], c[3]
+                    locs[first(c[2])] = (a[0] - d[0], a[1] - d[1])
+                else:
+                    # If we have the node and one of the dependencies, we can solve
+                    if d := next((d for d in c[2] if d in locs), None):
+                        used.append(c)
+                        m, e = locs[c[0]], locs[d]
+                        # Vector from end to middle
+                        delta = (m[0] - e[0], m[1] - e[1])
+                        d = next(d for d in c[2] if d not in locs)
+                        locs[d] = (m[0] + delta[0], m[1] + delta[1])
+        for loc in locs:
+            # Do we have a between constraint for this loc, and
+            # an offset constraint relating the between dependencies?
+            if (btwn := next((c for c in constraints if c[0] == loc and c[1] == "between"), None)) and (
+                off := next((c for c in constraints if c[1] == "offset" and ({c[0]} | c[2]) == btwn[2]))
+            ):
+                # TODO: Solve this bithc
+
+        if used:
+            constraints = [c for c in constraints if c not in used]
+        else:
+            # for c in constraints:
+            #    print(c)
+            for k in sorted(locs):
+                print(f"{k}: {locs[k]}")
+
+            raise ValueError(f"{len(constraints)} left, can't solve anything else")
 
     return ",".join(str(int(v)) for v in locs[target])
 
@@ -100,8 +139,6 @@ def prob_1(data: list[str]) -> str:
 
 
 def prob_2(data: list[str]) -> str:
-    # TODO: Part 2 - looking for "X" takes too long. Probably processing lots of unrelated instructions.
-    # Build a dependency tree, prune any constraints and locations not related to it, and try again?
     return find("X", data)
 
 
