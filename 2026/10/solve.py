@@ -1,6 +1,9 @@
 """https://adventofcode.com/2026/day/10"""
 
 from collections import deque
+from math import prod
+
+from PIL import Image
 
 from aoclib.runner import solve
 
@@ -13,7 +16,32 @@ PART = 1
 DIRS = {"U": (0, -1), "D": (0, 1), "L": (-1, 0), "R": (1, 0)}
 
 
+def draw(data: list[str]):
+    img = Image.new("RGB", (len(data[0]), len(data)), (0, 0, 0))
+    px = img.load()
+    assert px
+
+    for y, row in enumerate(data):
+        for x, c in enumerate(row):
+            if c == "#":
+                px[x, y] = (0, 0, 255)
+            elif c == "@":
+                px[x, y] = (0, 255, 0)
+            elif c == "S":
+                px[x, y] = (255, 255, 0)
+
+    img.show()
+
+
+def solve(grid: list[str]) -> int:
+    pass
+
+
 def prob_1(data: list[str]) -> int:
+    breaks = [-1] + [i for i, line in enumerate(data) if line == ""]
+    grids = [data[breaks[i] + 1 : breaks[i + 1]] for i in range(len(breaks) - 1)]
+    return prod(solve(g) for g in grids)
+
     grid = [list(row) for row in data]
     bots = [(x, y) for y, row in enumerate(grid) for x, c in enumerate(row) if c == "@"]
     shelters = [(x, y) for y, row in enumerate(grid) for x, c in enumerate(row) if c == "S"]
@@ -21,16 +49,17 @@ def prob_1(data: list[str]) -> int:
     for x, y in bots:
         grid[y][x] = "."
 
-    # Basic BFS to start
-    # Then figure out if any robots will collide. If so... dunno?
+    # All the examples and inputs have each robot isolated with its own shelter, so no need to
+    # monnitor robot interactions. Just do them one at a time.
     path: dict[int, list[str]]
 
     for i in range(len(bots)):
         visited = {bots[i]}
-        q = deque([(bots[i], 0)])
+        # (cell, path)
+        q: deque[tuple[tuple[int, int], list[tuple[int, int]]]] = deque([(bots[i], [])])
 
         while q:
-            p0, cost = q.popleft()
+            p0, c = q.popleft()
 
             for d in DIRS.values():
                 # Find next intersection - go this direction until one of the orthogonal spaces is free,
@@ -41,10 +70,11 @@ def prob_1(data: list[str]) -> int:
                     if p1 in visited:
                         p = p0
                         break
-                    if grid[p1[1]][p1[0]] == '#':
+                    elif grid[p1[1]][p1[0]] == "#":
                         p = p0
                         break
-                    elif grid
+                    elif grid[p1[1]][p1[0]] == "@":
+                        path[i]
 
     return 0
 
