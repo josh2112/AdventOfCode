@@ -1,7 +1,8 @@
 """https://adventofcode.com/2026/day/10"""
 
-from collections import deque
-from math import prod
+from collections import defaultdict
+from heapq import heappop, heappush
+from math import inf, prod
 
 from PIL import Image
 
@@ -33,50 +34,54 @@ def draw(data: list[str]):
     img.show()
 
 
-def solve(grid: list[str]) -> int:
-    pass
+Coord = tuple[int, int]
 
 
-def prob_1(data: list[str]) -> int:
-    breaks = [-1] + [i for i, line in enumerate(data) if line == ""]
-    grids = [data[breaks[i] + 1 : breaks[i + 1]] for i in range(len(breaks) - 1)]
-    return prod(solve(g) for g in grids)
+def dist(p0: Coord, p1: Coord) -> int:
+    return abs(p0[0] - p1[0]) + abs(p0[1] - p1[1])
 
-    grid = [list(row) for row in data]
+
+def solve_maze(grid: list[str], start: Coord, goal: Coord) -> int:
+    best_cost: defaultdict[Coord, float] = defaultdict(lambda: inf)
+    visited: set[Coord] = set()
+
+    # (total est cost (f), cost so far (g), current cell)
+    q = [(dist(start, goal), 0, start)]
+
+    while q:
+        t, c0, p0 = heappop(q)
+
+        if p0 == goal:
+            return t
+
+        if p0 in visited:
+            continue
+
+        visited.add(p0)
+
+        for p1 in [(p0[0] + d[0], p0[1] + d[1]) for d in DIRS.values()]:
+            if p1 not in visited and grid[p1[1]][p1[0]] != "#":
+                c1 = c0 + 1
+
+                if c1 < best_cost[p1]:
+                    best_cost[p1] = c1
+                    heappush(q, (c1 + dist(p1, goal), c1, p1))
+
+    raise ValueError("No path to goal")
+
+
+def do_maze(grid: list[str]) -> int:
     bots = [(x, y) for y, row in enumerate(grid) for x, c in enumerate(row) if c == "@"]
     shelters = [(x, y) for y, row in enumerate(grid) for x, c in enumerate(row) if c == "S"]
 
-    for x, y in bots:
-        grid[y][x] = "."
+    # Seems that all the examples and inputs have robot/shelter pairs isolated to their own sub-mazes
+    return sum(solve_maze(grid, bots[i], shelters[i]) for i in range(len(bots)))
 
-    # All the examples and inputs have each robot isolated with its own shelter, so no need to
-    # monnitor robot interactions. Just do them one at a time.
-    path: dict[int, list[str]]
 
-    for i in range(len(bots)):
-        visited = {bots[i]}
-        # (cell, path)
-        q: deque[tuple[tuple[int, int], list[tuple[int, int]]]] = deque([(bots[i], [])])
-
-        while q:
-            p0, c = q.popleft()
-
-            for d in DIRS.values():
-                # Find next intersection - go this direction until one of the orthogonal spaces is free,
-                # we hit a wall, or we hit a visited intersection
-                ortho = ((d[1], d[0]), (-d[1], -d[0]))
-                p = p0
-                while p1 := (p[0] + d[0], p[1] + d[1]):
-                    if p1 in visited:
-                        p = p0
-                        break
-                    elif grid[p1[1]][p1[0]] == "#":
-                        p = p0
-                        break
-                    elif grid[p1[1]][p1[0]] == "@":
-                        path[i]
-
-    return 0
+def prob_1(data: list[str]) -> int:
+    breaks = [-1] + [i for i, line in enumerate(data) if line == ""] + [len(data)]
+    mazes = [data[breaks[i] + 1 : breaks[i + 1]] for i in range(len(breaks) - 1)]
+    return prod(do_maze(m) for m in mazes)
 
 
 def prob_2(data: list[str]) -> int:
