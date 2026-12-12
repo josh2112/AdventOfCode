@@ -14,8 +14,6 @@ INPUT = "input.ex.txt"
 # Part to solve, 1 or 2 (or override with -p <1|2|all>)
 PART = 1
 
-DIRS = {"U": (0, -1), "D": (0, 1), "L": (-1, 0), "R": (1, 0)}
-
 
 def draw(data: list[str]):
     img = Image.new("RGB", (len(data[0]), len(data)), (0, 0, 0))
@@ -34,26 +32,29 @@ def draw(data: list[str]):
     img.show()
 
 
-Coord = tuple[int, int]
-
-
-def dist(p0: Coord, p1: Coord) -> int:
-    return abs(p0[0] - p1[0]) + abs(p0[1] - p1[1])
+def dist(p0: int, p1: int, width: int) -> int:
+    return abs((p0 // width) - (p1 // width)) + abs((p0 % width) - (p1 % width))
 
 
 # Seems that all the examples and inputs have robot/shelter pairs isolated to their own sub-mazes
 # part 2: best_cost and visited now track all current robot coordinates together as a state
 
 
-def astar_parallel(grid: list[str], starts: list[Coord], goals: list[Coord]):
+def astar_parallel(grid: str, starts: list[int], goals: list[int], width: int):
     cnt = range(len(starts))
 
+    dirs = [-1, 1, -width, width]
+
+    all_est_costs = [[dist(c, g, width) for c in range(len(grid))] for g in goals]
+
     # i.e. there is one best cost for each combination of robot coords
-    best_cost: defaultdict[tuple[Coord, ...], float] = defaultdict(lambda: inf)
-    visited: set[tuple[Coord, ...]] = set()
+    best_cost: defaultdict[tuple[int, ...], float] = defaultdict(lambda: inf)
+    visited: set[tuple[int, ...]] = set()
 
     # (total est cost (f), cost so far (g), current cell per bot)
-    q: list[tuple[float, float, tuple[Coord, ...]]] = [(max(dist(starts[i], goals[i]) for i in cnt), 0, tuple(starts))]
+    q: list[tuple[float, float, tuple[int, ...]]] = [
+        (max(dist(starts[i], goals[i], width) for i in cnt), 0, tuple(starts))
+    ]
 
     while q:
         t, c0, p0s = heappop(q)
@@ -67,11 +68,11 @@ def astar_parallel(grid: list[str], starts: list[Coord], goals: list[Coord]):
 
         visited.add(p0s)
 
-        for d in DIRS.values():
-            p1s = [(p[0] + d[0], p[1] + d[1]) for p in p0s]
+        for d in dirs:
+            p1s = [p + d for p in p0s]
 
             # Did anyone run into a wall?
-            idxs_in_wall = [i for i, p in enumerate(p1s) if grid[p[1]][p[0]] == "#"]
+            idxs_in_wall = [i for i, p in enumerate(p1s) if grid[p] == "#"]
             if idxs_in_wall and len(goals) == 1:
                 # part 1: don't allow it
                 continue
@@ -86,33 +87,28 @@ def astar_parallel(grid: list[str], starts: list[Coord], goals: list[Coord]):
 
                 if c1 < best_cost[p1s]:
                     best_cost[p1s] = c1
-                    est_costs = [dist(p1s[i], goals[i]) for i in cnt]
+                    est_costs = [all_est_costs[i][p1s[i]] for i in cnt]
                     heappush(q, (c1 + max(est_costs) + 0.01 * sum(est_costs), c1, p1s))
 
     raise ValueError("No path to goal")
 
 
-def do_maze_set(grid: list[str], part2: bool) -> int:
-    bots = [(x, y) for y, row in enumerate(grid) for x, c in enumerate(row) if c == "@"]
-    shelters = [(x, y) for y, row in enumerate(grid) for x, c in enumerate(row) if c == "S"]
+def do_maze_set(grid: str, width: int, part2: bool) -> int:
+    bots = [i for i, c in enumerate(grid) if c == "@"]
+    shelters = [i for i, c in enumerate(grid) if c == "S"]
 
     if part2:
-        return int(astar_parallel(grid, bots, shelters))
+        return int(astar_parallel(grid, bots, shelters, width))
     else:
-        return int(sum(astar_parallel(grid, [bots[i]], [shelters[i]]) for i in range(len(bots))))
+        return int(sum(astar_parallel(grid, [bots[i]], [shelters[i]], width) for i in range(len(bots))))
 
 
-def prob_1(data: list[str]) -> int:
+def doit(data: list[str], part2: bool = False) -> int:
     breaks = [-1] + [i for i, line in enumerate(data) if line == ""] + [len(data)]
-    mazes = [data[breaks[i] + 1 : breaks[i + 1]] for i in range(len(breaks) - 1)]
-    return prod(do_maze_set(m, False) for m in mazes)
-
-
-def prob_2(data: list[str]) -> int:
-    breaks = [-1] + [i for i, line in enumerate(data) if line == ""] + [len(data)]
-    mazes = [data[breaks[i] + 1 : breaks[i + 1]] for i in range(len(breaks) - 1)]
-    return prod(do_maze_set(m, True) for m in mazes)
+    mazes = ["".join(data[breaks[i] + 1 : breaks[i + 1]]) for i in range(len(breaks) - 1)]
+    widths = [len(data[breaks[i] + 1]) for i in range(len(breaks) - 1)]
+    return prod(do_maze_set(mazes[i], widths[i], part2) for i in range(len(mazes)))
 
 
 if __name__ == "__main__":
-    solve(__file__, PART, INPUT, prob_1, prob_2)
+    solve(__file__, PART, INPUT, lambda d: doit(d), lambda d: doit(d, True))
