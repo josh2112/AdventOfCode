@@ -68,16 +68,18 @@ def astar_parallel(grid: list[str], starts: list[Coord], goals: list[Coord]):
         visited.add(p0s)
 
         for d in DIRS.values():
-            p1s = tuple((p[0] + d[0], p[1] + d[1]) for p in p0s)
+            p1s = [(p[0] + d[0], p[1] + d[1]) for p in p0s]
 
             # Did anyone run into a wall?
-            if any(grid[p[1]][p[0]] == "#" for p in p1s):
-                if len(goals) == 1:
-                    # part 1: don't allow it
-                    continue
-                else:
-                    # part 2: treat as no move
-                    p1s = tuple(p1s[i] if grid[p1s[i][1]][p1s[i][0]] != "#" else p0s[i] for i in cnt)
+            idxs_in_wall = [i for i, p in enumerate(p1s) if grid[p[1]][p[0]] == "#"]
+            if idxs_in_wall and len(goals) == 1:
+                # part 1: don't allow it
+                continue
+            for i in idxs_in_wall:
+                # part 2: treat as no move
+                p1s[i] = p0s[i]
+
+            p1s = tuple(p1s)
 
             if p1s not in visited:
                 c1 = c0 + 1
