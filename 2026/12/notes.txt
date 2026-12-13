@@ -1,0 +1,5 @@
+Calculate cost between each pair of entrances for each room
+Using that, calculate calculate cost between each pair of entrances for the recursive version of each room
+
+
+Use A* to solve?
