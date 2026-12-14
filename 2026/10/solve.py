@@ -4,9 +4,8 @@ from collections import defaultdict
 from heapq import heappop, heappush
 from math import inf, prod
 
-from PIL import Image
-
 from aoclib.runner import solve
+from PIL import Image
 
 # Input file path (or override with -i <path>)
 INPUT = "input.ex.txt"

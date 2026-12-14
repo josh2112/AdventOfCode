@@ -1,28 +1,31 @@
-2026
+(2026)
 
 acc = acc + -359
 (acc + 359)
-2385
+(2385)
 
-acc = 4769 - acc if acc < 2385
-2385 fails the inequality, so pass it through
-we also need numbers less than 2385 where 4765-x = 2385 (2384)
-  x = [4765-i for i in (2385,) if i < 2385]
-2384, 2385
+y = 4769 - x if x < 2385
+4769-(2385) = (2384), of those, (2384) is less than 2385.
+>= 2385
+what xs can give me (2385)?
+   -inf...2384 => 4769-(2385) = 2384
+   2385...inf => 2385
+(2384, 2385)
 
-acc = acc + -1 if acc < 2384
-both 2384 and 2385 fail the inequality, so we pass them through
-we also need numbers less than 2384 where x-1 = 2384 or 2385 (none)
-  x = [i+1 for i in (2384, 2385) if i+1 < 2384]
-2384, 2385
+y = x - 1 if x < 2384
+what xs can give me (2384,2385)?
+  -inf...2383 => none of these minus 1 is in this range
+  2384...inf => (2384, 2385)
+(2384, 2385)
 
-acc = 4765 - acc if acc < 2382
-both 2384 and 2385 fail the inequality, so we pass them through
-we also need numbers less than 2382 where 4765-x = 2384 or 2385 (2380, 2381)
-2380, 2381, 2384, 2385
+y = 4765 - x if x < 2382
+what xs can give me (2384,2385)?
+  -inf...2381 => 4765 - (2384,2385) = (2381, 2380)
+  2382...inf => (2384, 2385)
+(2380, 2381, 2384, 2385)
 
-acc = acc + 1 if acc > 2380
-2380 fails the inequality, so pass it through
-we also need numbers > 2380 where x+1 = (2380, 2381, 2384, 2385) (2379, 2380, 2383, 2384)
-  x = [i-1 for i in (2380, 2381, 2384, 2385) if i > 2379]
-2380, 2383, 2384
+y = x + 1 if x > 2380
+what xs can give me (2380, 2381, 2384, 2385)?
+  -inf...2380 => (2380)
+  2381...inf => (2381, 2384, 2385) - 1 => (2380, 2383, 2384)
+  (2380, 2383, 2384)

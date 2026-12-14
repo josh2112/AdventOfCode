@@ -10,7 +10,7 @@ from aoclib.runner import solve
 from more_itertools import first
 
 # Input file path (or override with -i <path>)
-INPUT = "input.txt"
+INPUT = "input.simp3.txt"
 
 # Part to solve, 1 or 2 (or override with -p <1|2|all>)
 PART = 2
@@ -70,6 +70,7 @@ class GaussianElimination:
         # Using the xth row, eliminate the xth variable from all following rows.
         m = self.matrix
         for i in range(len(m) - 1):
+            print("solve row ", i)
             for r in range(i + 1, len(m)):
                 if m[i][i] == 0:
                     # Pivot element is zero. Swap with first row that is nonzero here.
@@ -200,6 +201,10 @@ def prob_2(data: list[str]) -> str:
             eqs_y.append(Equation([(1, words[5]), (-1, words[0])], [(1, words[0]), (-1, words[3])]))
             all_vars.update((words[0], words[3], words[5]))
 
+    print("X Equations:")
+    for e in eqs_x:
+        print(e)
+
     @dataclass
     class Node:
         var: str
@@ -227,30 +232,30 @@ def prob_2(data: list[str]) -> str:
             while n := n.prev:
                 n.can_solve = True
 
-    cluster = {n.var for n in nodes if n.can_solve}
+    cluster = {n.var for n in nodes}  # if n.can_solve}
 
     len_x, len_y = len(eqs_x), len(eqs_y)
 
-    eqs_x = [eq for eq in eqs_x if eq.vars <= cluster]
-    eqs_y = [eq for eq in eqs_y if eq.vars <= cluster]
+    # eqs_x = [eq for eq in eqs_x if eq.vars <= cluster]
+    # eqs_y = [eq for eq in eqs_y if eq.vars <= cluster]
 
     print("X: old/new", len_x, len(eqs_x))
+
+    print("X Equations:")
+    for e in eqs_x:
+        print(e)
 
     for eq in eqs_x + eqs_y:
         eq.balance(list(knowns) + [""])
 
     unknowns = sorted(cluster.difference(knowns))
 
-    # TODO: Approach would work but it seems we have many variables that have nothing to do with the rest
-    # (ex. "G is 0,0 from H" in example) bringing our variable count higher than our equation count. Somehow
-    # cluster the variables together by relation, then only solve for the cluster containing our target?
     print("eq vs unknowns:", len(eqs_x), len(unknowns))
+
+    print("eliminated vars", all_vars.difference(unknowns))
 
     known_x = [(v[0], k) for k, v in knowns.items()] + [(1, "")]
     system_x = [eq.to_matrix_row(unknowns, known_x) for eq in eqs_x]
-
-    print(unknowns)
-    print("\n".join(str(r) for r in system_x))
 
     solution_x = GaussianElimination(system_x).solve()
 
