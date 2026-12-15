@@ -1,71 +1,55 @@
 """https://adventofcode.com/2026/day/12"""
 
-import sys
-from collections import defaultdict
-from heapq import heappop, heappush
+import heapq
+from collections.abc import Callable, Generator
+from dataclasses import dataclass
+from functools import cache
+from typing import TypeVar
 
 from aoclib.runner import solve
 
 # Input file path (or override with -i <path>)
-INPUT = "input.txt"
+INPUT = "input.ex.txt"
 
 # Part to solve, 1 or 2 (or override with -p <1|2|all>)
 PART = 1
 
-# (recursive, plain, best cost (lt, tr, rb, bl, lr, tb))
-Room = tuple[list[str], list[str], dict[str, int]]
-Coord = tuple[int, int]
+DIRS = ((-1, 0), (0, -1), (1, 0), (0, 1))
+
+type Coord = tuple[int, int]
 
 
-def dist(p0: Coord, p1: Coord) -> int:
-    return abs(p0[0] - p1[0]) + abs(p0[1] - p1[1])
+@dataclass
+class Room:
+    recursive: list[str]
+    plain: list[str]
+    door_to_door: dict[tuple[(Coord, Coord)], float]
 
 
-def dir_to_coord(d: str, length: int) -> Coord:
-    match d:
-        case "l" | "r":
-            return (0 if d == "l" else length - 1, length // 2)
-        case "t" | "b":
-            return (length // 2, 0 if d == "t" else length - 1)
-        case _:
-            raise ValueError
+TNode = TypeVar("TNode")
 
 
-def a_star(grid: list[str], sg: str) -> int:
-    length = len(grid[0])
-    start, goal = dir_to_coord(sg[0], length), dir_to_coord(sg[1], length)
-    best_cost: defaultdict[Coord, int] = defaultdict(lambda: sys.maxsize)
-    visited: set[Coord] = set()
-
-    print("start, goal = ", start, goal)
-
-    # (total est cost (f), cost so far (g), current cell)
-    q: list[tuple[int, int, Coord]] = [(dist(start, goal), 0, start)]
-
-    while q:
-        t, c0, p0 = heappop(q)
-
-        if p0 == goal:
-            return int(t)
-
-        if p0 in visited:
-            continue
-
-        visited.add(p0)
-
-        for d in ((-1, 0), (0, 1), (1, 0), (0, -1)):
-            p1 = (p0[0] + d[0], p0[1] + d[1])
-            if p1[0] < 0 or p1[0] >= length or p1[1] < 0 or p1[1] >= length or grid[p1[1]][p1[0]] == "#":
-                continue
-
-            if p1 not in visited:
-                c1 = c0 + 1
-
-                if c1 < best_cost[p1]:
+def shortest_paths[TNode](
+    start: TNode, neighbors: Callable[[TNode], Generator[tuple[TNode, float]]]
+) -> dict[TNode, float]:
+    best_cost = {start: 0.0}
+    frontier = [(0.0, start)]
+    while frontier:
+        c0, p0 = heapq.heappop(frontier)
+        if c0 == best_cost[p0]:
+            for p1, cost in neighbors(p0):
+                c1 = c0 + cost
+                if p1 not in best_cost or c1 < best_cost[p1]:
                     best_cost[p1] = c1
-                    heappush(q, (c1 + dist(p1, goal), c1, p1))
+                    heapq.heappush(frontier, (c1, p1))
+    return best_cost
 
-    return int(sys.maxsize)
+
+def door_for_dir(dir: Coord, length: int) -> Coord:
+    # Returns middle point on wall indicated by dir for grid with length length
+    # ex: wall (-1,0) length 4 => (0,2)
+    half = length // 2
+    return (half + half * dir[0], half + half * dir[1])
 
 
 def parse(data: list[str]) -> dict[str, Room]:
@@ -78,9 +62,25 @@ def parse(data: list[str]) -> dict[str, Room]:
         div = data.index("", b + 2)
         rec = data[b + 2 : div]
         plain = data[div + 1 : div + 1 + len(rec)]
-        cost = {pair: a_star(plain, pair) for pair in ("lt", "tr", "rb", "bl", "lr", "tb")}
-        rooms[name] = (rec, plain, cost)
-        print(name, ": ", cost)
+
+        length = len(plain)
+
+        def neighbors(c: Coord, grid: list[str] = plain, length: int = length) -> Generator[tuple[Coord, float]]:
+            for n in [(c[0] + x, c[1] + y) for x, y in DIRS]:
+                if n[0] in range(length) and n[1] in range(length) and grid[n[1]][n[0]] != "#":
+                    yield n, 1
+
+        doors = {d: door_for_dir(d, length) for d in DIRS}
+
+        # Best cost between every pair of doors in this room
+        door_to_door: dict[tuple[Coord, Coord], float] = {}
+
+        for k1, v1 in doors.items():
+            costs = shortest_paths(v1, neighbors)
+            door_to_door.update({(k1, k2): costs[v2] for k2, v2 in doors.items() if k2 != k1 and v2 in costs})
+
+        rooms[name] = Room(rec, plain, door_to_door)
+        # print(f"{name}: {door_to_door}")
 
     return rooms
 
@@ -88,7 +88,43 @@ def parse(data: list[str]) -> dict[str, Room]:
 def prob_1(data: list[str]) -> int:
     rooms = parse(data)
 
-    return 0
+    @cache
+    def distances(name: str, level: int) -> dict[tuple[Coord, Coord], float]:
+        if not level:
+            return rooms[name].door_to_door
+
+        rec = rooms[name].recursive
+
+        # door-to-door distances for room 'n' one level down
+        dists_per_room = {n: distances(n, level - 1) for n in set("".join(rec))}
+        room_len = len(rec)
+
+        @cache
+        def neighbors(node: tuple[Coord, Coord]) -> Generator[tuple[tuple[Coord, Coord], float]]:
+            # x,y location in recursive room, door vector
+            c1, d1 = node
+            for d2 in DIRS:
+                n = rec[c1[1]][c1[0]]
+                if d2 != d1 and (d1, d2) in dists_per_room[n]:
+                    yield ((c1, d2), dists_per_room[n][d1, d2])
+            # is there a room adjacent to (c1,d1)? if so, can get to opposite door in 1 hop
+            c2 = (c1[0] + d1[0], c1[1] + d1[1])
+            if c2[0] in range(room_len) and c2[1] in range(room_len):
+                yield ((c2, (-d1[0], -d1[1])), 1)
+
+        door_to_door: dict[tuple[Coord, Coord], float] = {}
+
+        doors = {d: door_for_dir(d, room_len) for d in DIRS}
+
+        for k1, v1 in doors.items():
+            costs = shortest_paths((v1, k1), neighbors)
+            door_to_door.update(
+                {(k1, k2): costs[(v2, k2)] for k2, v2 in doors.items() if k2 != k1 and (v2, k2) in costs}
+            )
+
+        return door_to_door
+
+    return distances("T", 2)
 
 
 def prob_2(data: list[str]) -> int:

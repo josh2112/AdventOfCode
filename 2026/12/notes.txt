@@ -1,5 +1,13 @@
-Calculate cost between each pair of entrances for each room
-Using that, calculate calculate cost between each pair of entrances for the recursive version of each room
+Level 0: Calculate cost between each pair of doors for each room. (ex. [(-1,0),(0,1)]: 6)
 
-
-Use A* to solve?
+Level 1: Build a network. Each node is a door direction of a room (ex. ('T', (-1,0))). Each node maps to a dict with
+connecting nodes and their costs.
+   .      T
+   .    / | \
+R -1- L --+-- R
+   .    \ | /
+   .      B
+   .      |
+   . . .  1  . . .
+          |
+          T
