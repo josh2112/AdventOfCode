@@ -1,7 +1,7 @@
 """https://adventofcode.com/2026/day/7"""
 
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction as fr
 from typing import Literal
@@ -59,43 +59,31 @@ class Equation:
         ]
 
 
-class GaussianElimination:
-    def __init__(self, matrix: list[list[fr]]):
-        self.matrix = matrix
+class RREF:
+    def __init__(self, matrix: Sequence[Sequence[int | float | fr]]):
+        self.matrix = [[float(col) for col in row] for row in matrix]
 
     def __str__(self) -> str:
         return "\n".join("".join(f"{i:5}" for i in row) for row in self.matrix)
 
-    def solve(self) -> list[fr]:
-        # Using the xth row, eliminate the xth variable from all following rows.
+    def solve(self) -> list[float]:
         m = self.matrix
-        for i in range(len(m) - 1):
-            print("solve row ", i)
-            for r in range(i + 1, len(m)):
-                if m[i][i] == 0:
-                    # Pivot element is zero. Swap with first row that is nonzero here.
-                    j = next(j for j in range(i + 1, len(m)) if m[j][i] != 0)
-                    # print(f"Swap rows {i+1} and {j+1}")
-                    tmp = m[j]
-                    m[j] = m[i]
-                    m[i] = tmp
-                else:
-                    s = -m[r][i] / m[i][i]
-                    # print(f"Add row {i+1} * {s} to row {r+1}:")
-                    for j in range(len(m[r])):
-                        m[r][j] += s * m[i][j]
-
-        if all(i == 0 for i in m[-1][:-1]):
-            raise ArithmeticError("Dependent system, no solution")
-
-        v: list[fr] = [fr(0)] * len(m)
-
-        for i in range(len(v) - 1, -1, -1):
-            for j in range(i + 1, len(m)):
-                m[i][-1] -= m[i][j] * v[j]
-            v[i] = m[i][len(v)] / m[i][i]
-
-        return v
+        pivot = 0
+        w, h = len(m[0]), len(m)
+        for col in range(w - 1):
+            print(f"solving col {col}...")
+            row = next((r for r in range(pivot, h) if m[r][col] != 0), None)
+            if row is not None:
+                # Swap with pivot row
+                m[row], m[pivot] = m[pivot], m[row]
+                # Normalize pivot
+                m[pivot] = [v / m[pivot][col] for v in m[pivot]]
+                # Elminate pivot from all other rows
+                for r in range(h):
+                    if r != pivot:
+                        m[r] = [m[r][c] - m[pivot][c] * m[r][col] for c in range(w)]
+                pivot += 1
+        return [row[w - 1] for row in m]
 
 
 def find(target: str, data: list[str]) -> str:
@@ -241,9 +229,9 @@ def prob_2(data: list[str]) -> str:
 
     print("X: old/new", len_x, len(eqs_x))
 
-    print("X Equations:")
-    for e in eqs_x:
-        print(e)
+    # print("X Equations:")
+    # for e in eqs_x:
+    #    print(e)
 
     for eq in eqs_x + eqs_y:
         eq.balance(list(knowns) + [""])
@@ -256,14 +244,18 @@ def prob_2(data: list[str]) -> str:
 
     known_x = [(v[0], k) for k, v in knowns.items()] + [(1, "")]
     system_x = [eq.to_matrix_row(unknowns, known_x) for eq in eqs_x]
-
-    solution_x = GaussianElimination(system_x).solve()
-
     known_y = [(v[1], k) for k, v in knowns.items()] + [(1, "")]
     system_y = [eq.to_matrix_row(unknowns, known_y) for eq in eqs_y]
-    solution_y = GaussianElimination(system_y).solve()
+    x_idx = unknowns.index("X")
 
-    return f"{solution_x[unknowns.index('X')]},{solution_y[unknowns.index('X')]}"
+    mx = RREF(system_x)
+    mx.solve()
+    my = RREF(system_y)
+    my.solve()
+    print("X SOLUTION (x)", next(r for r in mx.matrix if r[x_idx] == 1)[-1])
+    print("X SOLUTION (y)", next(r for r in my.matrix if r[x_idx] == 1)[-1])
+
+    return
 
 
 if __name__ == "__main__":
