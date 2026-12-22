@@ -1,25 +1,14 @@
 """https://adventofcode.com/2026/day/7"""
 
-from collections import deque
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
-from fractions import Fraction as fr
-from typing import Literal
 
 from aoclib.runner import solve
-from more_itertools import first
 
 # Input file path (or override with -i <path>)
-INPUT = "input.simp3.txt"
+INPUT = "input.txt"
 
 # Part to solve, 1 or 2 (or override with -p <1|2|all>)
-PART = 2
-
-
-Constraint = (
-    tuple[str, Literal["offset"], set[str], tuple[int, int]]  # offset: (node, _, {offset_from}, delta)
-    | tuple[str, Literal["between"], set[str]]  # between: (node, _, {dep_a, dep_b})
-)
+PART = 1
 
 
 class Equation:
@@ -53,25 +42,27 @@ class Equation:
             " ".join(f"{'+' if v[0] > 0 else '-'} {abs(v[0])}{v[1]}" for v in side) for side in (self.left, self.right)
         )
 
-    def to_matrix_row(self, unknowns: Iterable[str], knowns: list[tuple[float, str]]) -> list[fr]:
-        return [fr(v[0]) if (v := next((v for v in self.left if v[1] == n), None)) else fr(0) for n in unknowns] + [
-            fr(sum(v[0] * n[0] if (v := next((v for v in self.right if v[1] == n[1]), None)) else 0 for n in knowns))
+    def to_matrix_row(self, unknowns: Iterable[str], knowns: list[tuple[float, str]]) -> list[float]:
+        return [v[0] if (v := next((v for v in self.left if v[1] == n), None)) else 0 for n in unknowns] + [
+            sum(v[0] * n[0] if (v := next((v for v in self.right if v[1] == n[1]), None)) else 0 for n in knowns)
         ]
 
 
-class RREF:
-    def __init__(self, matrix: Sequence[Sequence[int | float | fr]]):
+class GaussianElimination:
+    def __init__(self, matrix: Sequence[Sequence[int | float]], upward_elim: bool = True):
+        """upward_elim = Whether to apply the elimination step to rows before the pivot row. If we only care about
+        one variable and it's last in the equations, we can skip it."""
         self.matrix = [[float(col) for col in row] for row in matrix]
+        self.upward_elim = upward_elim
 
     def __str__(self) -> str:
         return "\n".join("".join(f"{i:5}" for i in row) for row in self.matrix)
 
-    def solve(self) -> list[float]:
+    def rref(self):
         m = self.matrix
         pivot = 0
         w, h = len(m[0]), len(m)
         for col in range(w - 1):
-            print(f"solving col {col}...")
             row = next((r for r in range(pivot, h) if m[r][col] != 0), None)
             if row is not None:
                 # Swap with pivot row
@@ -79,92 +70,13 @@ class RREF:
                 # Normalize pivot
                 m[pivot] = [v / m[pivot][col] for v in m[pivot]]
                 # Elminate pivot from all other rows
-                for r in range(h):
+                for r in range(0 if self.upward_elim else row + 1, h):
                     if r != pivot:
                         m[r] = [m[r][c] - m[pivot][c] * m[r][col] for c in range(w)]
                 pivot += 1
-        return [row[w - 1] for row in m]
 
 
 def find(target: str, data: list[str]) -> str:
-    def parse_coord(word: str) -> tuple[int, int]:
-        x, y = map(int, word.split("at ")[-1].split(","))
-        return (x, y)
-
-    locs: dict[str, tuple[float, float]] = {}
-    constraints: list[Constraint] = []
-
-    for words in (line.split() for line in data):
-        if "at" in words:
-            locs[words[0]] = parse_coord(words[3])
-        elif "from" in words:
-            constraints.append((words[0], "offset", {words[-1]}, parse_coord(words[2])))
-        else:
-            constraints.append((words[0], "between", {words[3], words[5]}))
-
-    while target not in locs:
-        used: list[Constraint] = []
-
-        for c in constraints:
-            if c[2].issubset(locs):
-                used.append(c)
-                if c[1] == "offset":
-                    a, d = locs[first(c[2])], c[3]
-                    locs[c[0]] = (a[0] + d[0], a[1] + d[1])
-                else:
-                    a, b = locs[c[2].pop()], locs[c[2].pop()]
-                    locs[c[0]] = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-
-            elif c[0] in locs:
-                if c[1] == "offset":
-                    used.append(c)
-                    a, d = locs[c[0]], c[3]
-                    locs[first(c[2])] = (a[0] - d[0], a[1] - d[1])
-                else:
-                    # If we have the node and one of the dependencies, we can solve
-                    if d := next((d for d in c[2] if d in locs), None):
-                        used.append(c)
-                        m, e = locs[c[0]], locs[d]
-                        # Vector from end to middle
-                        delta = (m[0] - e[0], m[1] - e[1])
-                        d = next(d for d in c[2] if d not in locs)
-                        locs[d] = (m[0] + delta[0], m[1] + delta[1])
-
-        solved_locs: dict[str, tuple[float, float]] = {}
-        for loc in locs:  # noqa: PLC0206 gonna use very few of these values!
-            # Do we have a between constraint for this loc, and
-            # an offset constraint relating the between dependencies?
-            # Ex: A is betwen B and C... B is x,x from C
-            if (btwn := next((c for c in constraints if c[0] == loc and c[1] == "between"), None)) and (
-                off := next((c for c in constraints if c[1] == "offset" and ({c[0]} | c[2]) == btwn[2]), None)
-            ):
-                used.extend((btwn, off))
-                # c -> a -> b
-                a = locs[loc]
-                delta = (off[3][0] / 2, off[3][1] / 2)
-                b = solved_locs[off[0]] = (a[0] + delta[0], a[1] + delta[1])
-                c = solved_locs[first(off[2])] = (a[0] - delta[0], a[1] - delta[1])
-
-        locs.update(solved_locs)
-
-        if used:
-            constraints = [c for c in constraints if c not in used]
-        else:
-            # for c in constraints:
-            #    print(c)
-            for k in sorted(locs):
-                print(f"{k}: {locs[k]}")
-
-            raise ValueError(f"{len(constraints)} left, can't solve anything else")
-
-    return ",".join(str(int(v)) for v in locs[target])
-
-
-def prob_1(data: list[str]) -> str:
-    return find("SHOVEL", data)
-
-
-def prob_2(data: list[str]) -> str:
     def parse_coord(word: str) -> tuple[int, int]:
         x, y = map(int, word.split("at ")[-1].split(","))
         return (x, y)
@@ -178,85 +90,36 @@ def prob_2(data: list[str]) -> str:
         if "at" in words:
             knowns[words[0]] = parse_coord(words[3])
         elif "from" in words:
-            # A is x,y from B  -->  B+x = Ax, B+y = Ay
-            x, y = parse_coord(words[2])
-            eqs_x.append(Equation([(1, words[-1]), (x, "")], [(1, words[0])]))
-            eqs_y.append(Equation([(1, words[-1]), (y, "")], [(1, words[0])]))
-            all_vars.update((words[0], words[-1]))
+            # A is x,y from B  -->  Ax - Bx = x, Ay - By = y
+            a, (x, y), b = words[0], parse_coord(words[2]), words[-1]
+            eqs_x.append(Equation([(1, a), (-1, b)], [(x, "")]))
+            eqs_y.append(Equation([(1, a), (-1, b)], [(y, "")]))
+            all_vars.update((a, b))
         else:
-            # A is between B and C  -->  C-Ax = Ax-B, C-Ay = Ay-B
-            eqs_x.append(Equation([(1, words[5]), (-1, words[0])], [(1, words[0]), (-1, words[3])]))
-            eqs_y.append(Equation([(1, words[5]), (-1, words[0])], [(1, words[0]), (-1, words[3])]))
-            all_vars.update((words[0], words[3], words[5]))
+            # A is between B and C  -->  B + C - 2A = 0
+            a, b, c = words[0], words[3], words[5]
+            eqs_x.append(Equation([(1, b), (1, c), (-2, a)], [(0, "")]))
+            eqs_y.append(Equation([(1, b), (1, c), (-2, a)], [(0, "")]))
+            all_vars.update((a, b, c))
 
-    print("X Equations:")
-    for e in eqs_x:
-        print(e)
-
-    @dataclass
-    class Node:
-        var: str
-        prev: Node | None
-        can_solve: bool = False
-
-    # We have way more unknowns than equations, and many of those unknowns have nothing to do with our target. Make a
-    # tree of dependent variables, then we can eliminate the branches that won't help us solve.
-    seen = {"X"}
-    nodes: list[Node] = [Node("X", None)]
-    q = deque([nodes[0]])
-
-    while q:
-        n = q.popleft()
-        # Find eqs containing this variable, add any variables from them we don't know about yet
-        new_vars = {var for eq in eqs_x for var in eq.vars if n.var in eq.vars} - seen
-        for v in new_vars:
-            nodes.append(Node(v, n))
-            q.append(nodes[-1])
-        seen |= new_vars
-
-    for v in knowns:
-        if n := next((n for n in nodes if n.var == v), None):
-            n.can_solve = True
-            while n := n.prev:
-                n.can_solve = True
-
-    cluster = {n.var for n in nodes}  # if n.can_solve}
-
-    len_x, len_y = len(eqs_x), len(eqs_y)
-
-    # eqs_x = [eq for eq in eqs_x if eq.vars <= cluster]
-    # eqs_y = [eq for eq in eqs_y if eq.vars <= cluster]
-
-    print("X: old/new", len_x, len(eqs_x))
-
-    # print("X Equations:")
-    # for e in eqs_x:
-    #    print(e)
+    unknowns = list(all_vars.difference(knowns).difference([target])) + [target]
 
     for eq in eqs_x + eqs_y:
         eq.balance(list(knowns) + [""])
 
-    unknowns = sorted(cluster.difference(knowns))
-
-    print("eq vs unknowns:", len(eqs_x), len(unknowns))
-
-    print("eliminated vars", all_vars.difference(unknowns))
-
     known_x = [(v[0], k) for k, v in knowns.items()] + [(1, "")]
     system_x = [eq.to_matrix_row(unknowns, known_x) for eq in eqs_x]
+    mx = GaussianElimination(system_x, upward_elim=False)
+    mx.rref()
+
     known_y = [(v[1], k) for k, v in knowns.items()] + [(1, "")]
     system_y = [eq.to_matrix_row(unknowns, known_y) for eq in eqs_y]
-    x_idx = unknowns.index("X")
+    my = GaussianElimination(system_y, upward_elim=False)
+    my.rref()
 
-    mx = RREF(system_x)
-    mx.solve()
-    my = RREF(system_y)
-    my.solve()
-    print("X SOLUTION (x)", next(r for r in mx.matrix if r[x_idx] == 1)[-1])
-    print("X SOLUTION (y)", next(r for r in my.matrix if r[x_idx] == 1)[-1])
-
-    return
+    t = len(unknowns) - 1
+    return f"{int(next(r for r in mx.matrix if r[t] == 1)[-1])},{int(next(r for r in my.matrix if r[t] == 1)[-1])}"
 
 
 if __name__ == "__main__":
-    solve(__file__, PART, INPUT, prob_1, prob_2)
+    solve(__file__, PART, INPUT, lambda d: find("SHOVEL", d), lambda d: find("X", d))
